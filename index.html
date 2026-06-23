@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story-System · Bibelweisheiten-Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;1,400&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #E4DFD6;
+    font-family: 'DM Sans', sans-serif;
+    color: #211E1A;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 48px 32px 80px; }
+
+  /* Intro */
+  .kicker-top {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase;
+    color: #8A8070; font-weight: 600; margin-bottom: 18px;
+  }
+  h1 {
+    font-family: 'Spectral', serif; font-weight: 400; font-size: 40px;
+    line-height: 1.12; letter-spacing: -0.5px; color: #211E1A;
+    margin: 0 0 14px; text-wrap: balance;
+  }
+  .intro-p { font-size: 15px; line-height: 1.65; color: #5E574C; margin: 0 0 40px; max-width: 640px; }
+
+  /* Layout: controls + preview */
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 48px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: #FBF8F2; border: 1px solid #D8D0C0; border-radius: 16px;
+    padding: 26px;
+  }
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 0; }
+  label.lbl {
+    display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: #6E6557; font-weight: 700; margin-bottom: 8px;
+  }
+  textarea, input[type=text] {
+    width: 100%; border: 1px solid #D8D0C0; border-radius: 10px; background: #fff;
+    padding: 12px 14px; font-family: 'DM Sans', sans-serif; font-size: 15px;
+    color: #211E1A; resize: vertical; line-height: 1.5;
+  }
+  textarea:focus, input[type=text]:focus { outline: 2px solid #BC6A43; outline-offset: -1px; border-color: #BC6A43; }
+  textarea { min-height: 96px; }
+
+  /* Style selector */
+  .styles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .style-opt {
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    border: 1.5px solid #D8D0C0; border-radius: 10px; padding: 10px 12px;
+    font-size: 13px; font-weight: 600; color: #463F34; background: #fff;
+    transition: border-color .15s, background .15s;
+  }
+  .style-opt:hover { border-color: #C0A089; }
+  .style-opt.active { border-color: #BC6A43; background: #FBEFE6; }
+  .swatch { width: 20px; height: 20px; border-radius: 6px; flex: none; border: 1px solid rgba(0,0,0,.12); }
+  .style-opt input { display: none; }
+
+  .check { display: flex; align-items: center; gap: 9px; font-size: 14px; color: #463F34; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: #BC6A43; }
+
+  .btn {
+    width: 100%; border: none; border-radius: 10px; cursor: pointer;
+    background: #211E1A; color: #F4EEE3; font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 600; letter-spacing: .3px; padding: 15px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: background .15s;
+  }
+  .btn:hover { background: #36302A; }
+  .btn:disabled { opacity: .6; cursor: progress; }
+  .hint { font-size: 12px; line-height: 1.55; color: #8A8070; margin: 12px 0 0; }
+
+  /* Preview */
+  .preview-col { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .preview-meta {
+    width: 100%; max-width: 360px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #6E6557; font-weight: 600;
+  }
+  .preview-meta .muted { color: #A89D8B; font-weight: 500; }
+  .frame {
+    width: 360px; height: 640px; overflow: hidden; border-radius: 22px;
+    box-shadow: 0 16px 40px rgba(40,34,24,0.18); background: #F4EEE3;
+  }
+  .scaler { width: 1080px; height: 1920px; transform: scale(0.33333); transform-origin: top left; }
+
+  /* The exported card — full 1080×1920 */
+  #card {
+    width: 1080px; height: 1920px; padding: 120px; box-sizing: border-box;
+    display: flex; flex-direction: column;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker-top">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8A8070" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-1.5-1-4-1.5-6.5-1.2C4.6 3.9 4 4.5 4 5.3v11.4c0 .8.7 1.4 1.5 1.3 2.3-.2 4.8.3 6.5 1.4 1.7-1.1 4.2-1.6 6.5-1.4.8.1 1.5-.5 1.5-1.3V5.3c0-.8-.6-1.4-1.5-1.5C16 3.5 13.5 4 12 5Z"/><path d="M12 5v13"/></svg>
+    <span>Story-System · WhatsApp 1080×1920</span>
+  </div>
+  <h1>Bibelweisheiten als Story-Bild erstellen.</h1>
+  <p class="intro-p">Satz und Quelle eingeben, Stil wählen — und das fertige WhatsApp-Story-Bild als PNG (1080×1920) herunterladen. Die Vorschau aktualisiert sich live.</p>
+
+  <div class="grid">
+
+    <!-- CONTROLS -->
+    <div class="panel">
+      <div class="field">
+        <label class="lbl" for="satz">Satz</label>
+        <textarea id="satz" placeholder="Dein Satz …">Du musst heute nicht alles schaffen. Du darfst auch einfach da sein.</textarea>
+      </div>
+
+      <div class="field">
+        <label class="lbl" for="quelle">Quelle</label>
+        <input type="text" id="quelle" placeholder="z. B. frei nach Matthäus 6,34" value="frei nach Matthäus 6,34">
+      </div>
+
+      <div class="field">
+        <label class="lbl" for="label">Überschrift (klein, oben)</label>
+        <input type="text" id="label" value="Täglicher Gedanke">
+      </div>
+
+      <div class="field">
+        <label class="lbl">Stil</label>
+        <div class="styles" id="styles"></div>
+      </div>
+
+      <div class="field">
+        <label class="check"><input type="checkbox" id="autofit" checked> Textgröße automatisch anpassen</label>
+      </div>
+
+      <div class="field">
+        <button class="btn" id="download">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span id="btn-label">PNG herunterladen</span>
+        </button>
+        <p class="hint">Tipp: Halte die Sätze kurz (max. 2–3 Zeilen). Das Bild wird in voller WhatsApp-Auflösung 1080×1920 px exportiert.</p>
+      </div>
+    </div>
+
+    <!-- PREVIEW -->
+    <div class="preview-col">
+      <div class="preview-meta">
+        <span id="meta-name">01 · Cremeweiß</span>
+        <span class="muted" id="meta-tag">reduziert</span>
+      </div>
+      <div class="frame" id="frame">
+        <div class="scaler">
+          <div id="card"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const ICON = (size, extra) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ${extra||''}><path d="M12 5c-1.5-1-4-1.5-6.5-1.2C4.6 3.9 4 4.5 4 5.3v11.4c0 .8.7 1.4 1.5 1.3 2.3-.2 4.8.3 6.5 1.4 1.7-1.1 4.2-1.6 6.5-1.4.8.1 1.5-.5 1.5-1.3V5.3c0-.8-.6-1.4-1.5-1.5C16 3.5 13.5 4 12 5Z"/><path d="M12 5v13"/></svg>`;
+
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// Variant definitions — faithful to Story-System.dc.html
+const VARIANTS = {
+  v1: {
+    name: '01 · Cremeweiß', tag: 'reduziert', swatch: '#F4EEE3',
+    bg: '#F4EEE3', color: '#211E1A', defaultLabel: 'Täglicher Gedanke', fontSize: 94,
+    build(d, fs) {
+      return `
+        <div style="text-align:center;font-family:'DM Sans',sans-serif;font-size:26px;letter-spacing:5px;text-transform:uppercase;color:#B0A48F;font-weight:600;">${esc(d.label)}</div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+          <p style="font-family:'Spectral',serif;font-weight:400;font-size:${fs}px;line-height:1.22;letter-spacing:-1px;text-align:center;margin:0;text-wrap:balance;">${esc(d.satz)}</p>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:18px;color:#9A8F7C;">
+          ${ICON(46)}
+          <span style="font-family:'DM Sans',sans-serif;font-size:28px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">${esc(d.quelle)}</span>
+        </div>`;
+    }
+  },
+  v2: {
+    name: '02 · Tiefes Schwarz', tag: 'edel', swatch: '#1A1714',
+    bg: '#1A1714', color: '#ECE3D3', defaultLabel: 'Täglicher Gedanke', fontSize: 94,
+    build(d, fs) {
+      return `
+        <div style="text-align:center;font-family:'DM Sans',sans-serif;font-size:26px;letter-spacing:5px;text-transform:uppercase;color:#6E6354;font-weight:600;">${esc(d.label)}</div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;">
+          <div style="width:96px;height:3px;background:#C9764E;margin-bottom:56px;"></div>
+          <p style="font-family:'Spectral',serif;font-weight:300;font-size:${fs}px;line-height:1.24;letter-spacing:-0.5px;text-align:center;margin:0;text-wrap:balance;">${esc(d.satz)}</p>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:18px;color:#C9764E;">
+          ${ICON(46)}
+          <span style="font-family:'DM Sans',sans-serif;font-size:28px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">${esc(d.quelle)}</span>
+        </div>`;
+    }
+  },
+  v3: {
+    name: '03 · Terrakotta', tag: 'cool & warm', swatch: '#BC6A43',
+    bg: '#BC6A43', color: '#F8F1E5', defaultLabel: 'Gedanke für heute', fontSize: 86,
+    build(d, fs) {
+      return `
+        <div style="font-family:'DM Sans',sans-serif;font-size:26px;letter-spacing:4px;text-transform:uppercase;color:#EBC3A8;font-weight:600;">${esc(d.label)}</div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+          <p style="font-family:'DM Sans',sans-serif;font-weight:600;font-size:${fs}px;line-height:1.15;letter-spacing:-2px;text-align:left;margin:0;text-wrap:balance;">${esc(d.satz)}</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:18px;color:#F2D8C4;">
+          ${ICON(46)}
+          <span style="font-family:'DM Sans',sans-serif;font-size:28px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">${esc(d.quelle)}</span>
+        </div>`;
+    }
+  },
+  v4: {
+    name: '04 · Sand & Olive', tag: 'editorial', swatch: '#E5D7BE',
+    bg: '#E5D7BE', color: '#2A2722', defaultLabel: 'Innehalten', fontSize: 90,
+    build(d, fs) {
+      return `
+        <div style="display:flex;align-items:center;gap:22px;">
+          <div style="width:5px;height:64px;background:#6B6A47;"></div>
+          <div style="font-family:'DM Sans',sans-serif;font-size:26px;letter-spacing:4px;text-transform:uppercase;color:#6B6A47;font-weight:600;">${esc(d.label)}</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+          <p style="font-family:'Spectral',serif;font-weight:400;font-size:${fs}px;line-height:1.2;letter-spacing:-1px;text-align:left;margin:0;text-wrap:balance;">${esc(d.satz)}</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:18px;color:#6B6A47;">
+          ${ICON(46)}
+          <span style="font-family:'DM Sans',sans-serif;font-size:28px;letter-spacing:3px;text-transform:uppercase;font-weight:600;">${esc(d.quelle)}</span>
+        </div>`;
+    }
+  }
+};
+
+let current = 'v1';
+let labelTouched = false;
+
+const card = document.getElementById('card');
+const frame = document.getElementById('frame');
+const scaler = document.querySelector('.scaler');
+const elSatz = document.getElementById('satz');
+const elQuelle = document.getElementById('quelle');
+const elLabel = document.getElementById('label');
+const elAutofit = document.getElementById('autofit');
+
+// Build style selector
+const stylesEl = document.getElementById('styles');
+Object.entries(VARIANTS).forEach(([id, v]) => {
+  const lbl = document.createElement('label');
+  lbl.className = 'style-opt' + (id === current ? ' active' : '');
+  lbl.dataset.id = id;
+  lbl.innerHTML = `<input type="radio" name="style" value="${id}" ${id===current?'checked':''}>
+                   <span class="swatch" style="background:${v.swatch}"></span>${v.name.split(' · ')[1]}`;
+  lbl.addEventListener('click', () => selectVariant(id));
+  stylesEl.appendChild(lbl);
+});
+
+function selectVariant(id) {
+  current = id;
+  document.querySelectorAll('.style-opt').forEach(o => o.classList.toggle('active', o.dataset.id === id));
+  if (!labelTouched) elLabel.value = VARIANTS[id].defaultLabel;
+  render();
+}
+
+function render() {
+  const v = VARIANTS[current];
+  const data = { satz: elSatz.value, quelle: elQuelle.value, label: elLabel.value };
+
+  card.style.background = v.bg;
+  card.style.color = v.color;
+  frame.style.background = v.bg;
+  document.getElementById('meta-name').textContent = v.name;
+  document.getElementById('meta-tag').textContent = v.tag;
+
+  let fs = v.fontSize;
+  card.innerHTML = v.build(data, fs);
+
+  if (elAutofit.checked) {
+    let guard = 0;
+    while (card.scrollHeight > card.clientHeight + 1 && fs > 36 && guard < 60) {
+      fs -= 2; guard++;
+      card.innerHTML = v.build(data, fs);
+    }
+  }
+}
+
+[elSatz, elQuelle].forEach(el => el.addEventListener('input', render));
+elLabel.addEventListener('input', () => { labelTouched = true; render(); });
+elAutofit.addEventListener('change', render);
+
+// PNG export
+const btn = document.getElementById('download');
+const btnLabel = document.getElementById('btn-label');
+
+function slug(s) {
+  return (s || 'story').toLowerCase()
+    .replace(/[äàá]/g,'a').replace(/[öòó]/g,'o').replace(/[üùú]/g,'u').replace(/ß/g,'ss')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 40) || 'story';
+}
+
+btn.addEventListener('click', async () => {
+  btn.disabled = true;
+  btnLabel.textContent = 'Erzeuge PNG …';
+  try {
+    await document.fonts.ready;
+    render(); // ensure latest, fonts measured correctly
+    const dataUrl = await htmlToImage.toPng(card, {
+      width: 1080, height: 1920, pixelRatio: 1, cacheBust: true,
+      backgroundColor: VARIANTS[current].bg,
+      style: { transform: 'none', margin: '0' }
+    });
+    const a = document.createElement('a');
+    a.download = `story-${current}-${slug(elQuelle.value)}.png`;
+    a.href = dataUrl;
+    a.click();
+  } catch (e) {
+    console.error(e);
+    alert('PNG konnte nicht erstellt werden: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btnLabel.textContent = 'PNG herunterladen';
+  }
+});
+
+// initial
+document.fonts.ready.then(render);
+render();
+</script>
+</body>
+</html>
